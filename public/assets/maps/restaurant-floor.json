@@ -47,7 +47,7 @@
 },
     {
       "type": "Feature",
-      "properties": { "id": "taj-darbar", "name": "TAJ DARBAR", "type": "food" },
+      "properties": { "id": "sujing", "name": "SUJING", "type": "food" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[[1233, 452], [1233, 581], [1001, 581], [985, 567], [985, 433], [1213, 433], [1233, 452]]]

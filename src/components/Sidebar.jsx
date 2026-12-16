@@ -24,10 +24,10 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
         }
     });
 
-    // 3. Search Logic
-    const filtered = uniqueBrands.filter(s =>
-        s.properties.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    // 3. Search Logic (alphabetical so new stores land in the right place)
+    const filtered = uniqueBrands
+        .filter(s => s.properties.name.toLowerCase().includes(searchQuery.toLowerCase()))
+        .sort((a, b) => a.properties.name.localeCompare(b.properties.name));
 
     // 4. Logo File Name Cleaner
     // Agar ID 'hush-puppies-1' hai toh '-1' hata kar 'hush-puppies.png' dhoondega
@@ -39,19 +39,19 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
     const handleKeyDown = (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            
+
             // Agar filtered results mein kuch hai toh pehla result select karo
             if (filtered.length > 0) {
                 const firstStore = filtered[0];
-                
+
                 // Keyboard band karo - input se focus hata do
                 e.target.blur();
-                
+
                 // Thoda delay ke baad select karo (keyboard animation ke liye)
                 setTimeout(() => {
                     onStoreSelect(firstStore.properties.id);
                 }, 100);
-                
+
                 // Optional: Search clear bhi kar do selection ke baad
                 // setSearchQuery("");
             }
@@ -95,10 +95,10 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
                             >
                                 <div className="logo-wrapper">
                                     <img
-                                        src={`/assets/logos/${logoFileName}.png`}
+                                        src={store.properties.logo_url || `/assets/logos/${logoFileName}.png`}
                                         className="store-logo"
                                         onError={(e) => {
-                                            e.target.onerror = null; 
+                                            e.target.onerror = null;
                                             e.target.src = '/assets/logos/default.png';
                                         }}
                                         alt={name}
@@ -108,8 +108,8 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
                                     <span className="store-name">{name}</span>
                                     <span className={`store-category-pill ${type}`}>
                                         {type === 'food' ? 'Dining' :
-                                         type === 'fun' ? 'Entertainment' : 
-                                         type === 'banking' ? 'Banking' : 'Fashion'}
+                                            type === 'fun' ? 'Entertainment' :
+                                                type === 'banking' ? 'Banking' : 'Fashion'}
                                     </span>
                                 </div>
                                 <div className="arrow-icon">→</div>

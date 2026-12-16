@@ -2,241 +2,14 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer';
-import Legend from './Legend';
+import { getRenderPixelRatio } from '../utils/kioskScale';
+import { DEFAULT_NAVIGATION_DATA } from '../data/defaultNavigation';
+import { fetchFloorData } from '../services/mapService';
 
 const OFFSET_X = 960;
 const OFFSET_Y = 540;
 
-const NAVIGATION_DATA = {
-    'ground-floor': {
-        'hush_puppies': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 1019, y: 725 },
-        ],
-        'sketchers': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 659, y: 722 },
-        ],
-        'ndure': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 780, y: 726 },
-        ],
-        'levis': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 875, y: 727 },
-        ],
-        'bata': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 1126, y: 728 },
-        ],
-        'stylo': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 1255, y: 724 },
-        ],
-        'companion': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 1431, y: 730 },
-        ],
-        'walk_eaze': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 1534, y: 730 },
-        ],
-        'mcdonalds': [
-            { x: 1349, y: 680 },
-            { x: 1354, y: 724 },
-            { x: 1655, y: 728 },
-        ],
-        'stairs3': [
-            { x: 1349, y: 680 },
-            { x: 1324, y: 354 },
-            { x: 1183, y: 347 },
-        ],
-        'stairs4': [
-            { x: 1349, y: 680 },
-            { x: 1343, y: 353 },
-            { x: 1466, y: 348 },
-        ],
-        'lift2': [
-            { x: 1349, y: 680 },
-            { x: 1324, y: 354 },
-            { x: 1091, y: 345 },
-        ],
-        'lift1': [
-            { x: 1349, y: 680 },
-            { x: 1357, y: 724 },
-            { x: 952, y: 726 },
-            { x: 944, y: 353 },
-            { x: 774, y: 348 },
-        ],
-        'stairs2': [
-            { x: 1349, y: 680 },
-            { x: 1357, y: 724 },
-            { x: 952, y: 726 },
-            { x: 944, y: 353 },
-            { x: 699, y: 347 },
-        ],
-        'exit': [
-            { x: 1349, y: 680 },
-            { x: 1357, y: 724 },
-            { x: 596, y: 719 }
-        ],
-    },
-    'first-floor': {
-        'habib-metro-bank': [
-            { x: 1330, y: 463 },
-            { x: 1329, y: 432 },
-            { x: 648, y: 433 }
-        ],
-        'shahzaib-saeed': [
-            { x: 1330, y: 463 },
-            { x: 1329, y: 432 },
-            { x: 891, y: 432 }
-        ],
-        'engine': [
-            { x: 1330, y: 463 },
-            { x: 1329, y: 432 },
-            { x: 1149, y: 436 }
-        ],
-        'escalator_down': [
-            { x: 1330, y: 463 },
-            { x: 1329, y: 432 },
-            { x: 583, y: 432 }
-        ],
-        'escalator_up': [
-            { x: 1330, y: 463 },
-            { x: 1329, y: 432 },
-            { x: 966, y: 434 }
-        ],
-        'male-restroom1': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 518, y: 405 }
-        ],
-        'female-restroom1': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 651, y: 404 }
-        ],
-        'stairs2': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 728, y: 402 }
-        ],
-        'lift1': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 809, y: 403 }
-        ],
-        'lift2': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 1119, y: 403 }
-        ],
-        'stairs3': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 1196, y: 403 }
-        ],
-        'female-restroom2': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 1276, y: 403 }
-        ],
-        'male-restroom2': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 1409, y: 401 }
-        ],
-        'stairs4': [
-            { x: 1330, y: 463 },
-            { x: 1330, y: 403 },
-            { x: 1484, y: 401 }
-        ],
-    },
-    'restaurant-floor': {
-        'angeethi': [
-            // Route 1: From Escalator
-            [
-                { x: 960, y: 551 },
-                { x: 960, y: 631 },
-                { x: 1513, y: 633 },
-                { x: 1612, y: 633 },
-                { x: 1612, y: 594 }
-            ],
-            // Route 2: From Elevator
-            [
-                { x: 1111, y: 419 },
-                { x: 1267, y: 423 },
-                { x: 1264, y: 618 },
-                { x: 1512, y: 618 },
-                { x: 1562, y: 618 },
-                { x: 1562, y: 594 }
-            ],
-            [
-                { x: 796, y: 419 },
-                { x: 1244, y: 423 } ,
-                { x: 1244, y: 622 },
-                { x: 1512, y: 627 },
-                { x: 1512, y: 594 }
-            ]
-        ],
-        'taj-darbar': [
-            [
-            { x: 960, y: 551 },
-            { x: 958, y: 620 },
-            { x: 1110, y: 620 },
-            { x: 1110, y: 594 },
-        ],
-        [
-            { x: 1111, y: 419 },
-            { x: 1267, y: 423 },
-            { x: 1267, y: 619 },
-            { x: 1132, y: 619 },
-            { x: 1132, y: 594 }
-
-        ],
-        [
-            { x: 796, y: 419 },
-            { x: 1244, y: 419 },
-            { x: 1244, y: 596 },
-            { x: 1154, y: 596 }
-        ],
-            
-        ],
-        'peak-a-bear': [
-            [
-            { x: 960, y: 551 },
-            { x: 958, y: 620 },
-            { x: 615, y: 622 },
-        ],
-        [
-            { x: 1111, y: 419 },
-            { x: 1267, y: 423 },
-            { x: 1264, y: 610 },
-            { x: 655, y: 610 },
-            // { x: 655, y: 594 },
-
-        ],
-        [
-            { x: 796, y: 419 },
-            { x: 1244, y: 423 } ,
-            { x: 1244, y: 597 },
-            { x: 695, y: 597 }
-
-        ]
-    ]
-    }
-};
-
-const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
+const FloorMap = ({ floor, floorData, routes, selectedId, onMapClick, showRoute }) => {
     const mountRef = useRef(null);
     const sceneRef = useRef(new THREE.Scene());
     const cameraRef = useRef();
@@ -301,7 +74,7 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
             scene.remove(route);
         });
 
-        const allPaths = NAVIGATION_DATA[floor]?.[targetId];
+        const allPaths = routes?.[targetId] || DEFAULT_NAVIGATION_DATA[floor]?.[targetId];
         if (!allPaths) {
             console.warn("No path data found for ID:", targetId, "on floor:", floor);
             return;
@@ -371,9 +144,10 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
             wrapper.className = 'shop-label-wrapper';
             wrapper.dataset.storeId = props.id;
 
+            const logoSrc = props.logo_url || `/assets/logos/${props.id}.png`;
             wrapper.innerHTML = `
                 <div class="shop-circle">
-                    <img src="/assets/logos/${props.id}.png" onerror="this.src='/assets/logos/default.png'">
+                    <img src="${logoSrc}" onerror="this.src='/assets/logos/default.png'">
                 </div>
                 <div class="shop-name-tag">${props.name}</div>
             `;
@@ -438,8 +212,15 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
 
         scene.background = new THREE.Color(0xffffff);
 
-        const d = 450;
+        // Orthographic frustum: keep at least MIN_HALF_HEIGHT vertically and
+        // MIN_HALF_WIDTH horizontally so the whole mall slab fits on any
+        // landscape aspect ratio (16:9, 16:10, 5:4, ultrawide).
+        const MIN_HALF_HEIGHT = 450;
+        const MIN_HALF_WIDTH = 690;
+        const getFrustumHalfHeight = (asp) => Math.max(MIN_HALF_HEIGHT, MIN_HALF_WIDTH / asp);
+
         const aspect = width / height;
+        const d = getFrustumHalfHeight(aspect);
         const camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 1, 5000);
         camera.position.set(800, 500, 800);
         camera.lookAt(0, 0, 0);
@@ -455,7 +236,8 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
         const initialHeight = container.clientHeight || window.innerHeight;
 
         renderer.setSize(initialWidth, initialHeight);
-        renderer.setPixelRatio(1);
+        // Match physical resolution after the kiosk CSS scale (sharp on 4K screens)
+        renderer.setPixelRatio(getRenderPixelRatio());
 
         renderer.domElement.style.position = 'absolute';
         renderer.domElement.style.top = '0';
@@ -485,20 +267,24 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
             if (newWidth === 0 || newHeight === 0) return;
 
             const newAspect = newWidth / newHeight;
+            const newD = getFrustumHalfHeight(newAspect);
 
-            camera.left = -d * newAspect;
-            camera.right = d * newAspect;
-            camera.top = d;
-            camera.bottom = -d;
+            camera.left = -newD * newAspect;
+            camera.right = newD * newAspect;
+            camera.top = newD;
+            camera.bottom = -newD;
             camera.updateProjectionMatrix();
 
+            renderer.setPixelRatio(getRenderPixelRatio());
             renderer.setSize(newWidth, newHeight);
             labelRenderer.setSize(newWidth, newHeight);
         };
 
         setTimeout(handleResize, 100);
 
-        window.addEventListener('resize', handleResize);
+        // Defer one frame so App's wrapper scaling is applied before we measure
+        const onWindowResize = () => requestAnimationFrame(handleResize);
+        window.addEventListener('resize', onWindowResize);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.dampingFactor = 0.15;
@@ -617,10 +403,12 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
             addLabels(mesh, props, scene);
         };
 
-        fetch(`/assets/maps/${floor}.json`)
-            .then(res => res.json())
-            .then(data => {
-                if (isUnmountingRef.current) return;
+        const loadPromise = floorData
+            ? Promise.resolve(floorData)
+            : fetchFloorData(floor).then(p => p.geojson);
+
+        loadPromise.then(data => {
+                if (isUnmountingRef.current || !data?.features) return;
                 objectsRef.current = [];
                 data.features.forEach(createMesh);
                 addYouAreHere(scene);
@@ -671,7 +459,7 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
 
         return () => {
             isUnmountingRef.current = true;
-            window.removeEventListener('resize', handleResize);
+            window.removeEventListener('resize', onWindowResize);
             renderer.domElement.removeEventListener('click', handlePointer);
             renderer.domElement.removeEventListener('touchend', handlePointer);
 
@@ -717,7 +505,7 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
                 container.innerHTML = "";
             }
         };
-    }, [floor]);
+    }, [floor, floorData]);
 
     useEffect(() => {
         objectsRef.current.forEach(obj => {
@@ -739,7 +527,8 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
 
         const scene = sceneRef.current;
 
-        if (showRoute && selectedId && NAVIGATION_DATA[floor]?.[selectedId]) {
+        const activeRoutes = routes || DEFAULT_NAVIGATION_DATA[floor];
+        if (showRoute && selectedId && activeRoutes?.[selectedId]) {
             console.log("Drawing route for:", selectedId);
             drawDynamicRoute(scene, selectedId);
         } else {
@@ -758,7 +547,7 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
                 scene.remove(route);
             });
         }
-    }, [selectedId, showRoute, floor]);
+    }, [selectedId, showRoute, floor, routes]);
 
     const resetCamera = () => {
         if (cameraRef.current && controlsRef.current) {
@@ -773,9 +562,7 @@ const FloorMap = ({ floor, selectedId, onMapClick, showRoute }) => {
     return (
         <section className="map-section" style={{ position: 'relative', width: '100%', height: '100%' }}>
             <div ref={mountRef} className="canvas-container" style={{ width: '100%', height: '100%', position: 'relative' }}></div>
-            <div className="map-overlay-title" style={{ pointerEvents: 'none' }}>THE NORTH WALK</div>
             <button onClick={resetCamera} className="reset-view-btn">RESET VIEW</button>
-            <Legend />
         </section>
     );
 };

@@ -1,27 +1,36 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
 import FloorMap from './components/FloorMap';
+import Legend from './components/Legend';
+import AdminApp from './admin/AdminApp';
 import './App.css';
+import { getKioskScale } from './utils/kioskScale';
+import { fetchFloorData } from './services/mapService';
+import { isSupabaseConfigured } from './services/supabaseClient';
 
-const App = () => {
+const FLOORS = ['ground-floor', 'first-floor', 'restaurant-floor'];
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+
+const KioskApp = () => {
   const [selectedStoreId, setSelectedStoreId] = useState(null);
   const [currentTime, setCurrentTime] = useState("");
   const [activeFloor, setActiveFloor] = useState('ground-floor');
+  const [floorPayloads, setFloorPayloads] = useState({});
   const [allStores, setAllStores] = useState([]);
   const [showRoute, setShowRoute] = useState(false);
 
   // Scaling Logic for Kiosk Resolution
   useEffect(() => {
+    // Fit the 1920x1080 design into any landscape screen without clipping.
+    // The wrapper's logical size fills the whole window after scaling.
     const handleScaling = () => {
-      const baseWidth = 1920; 
-      const currentWidth = window.innerWidth;
-      const scale = currentWidth / baseWidth;
+      const scale = getKioskScale();
 
       const wrapper = document.querySelector('.kiosk-wrapper');
       if (wrapper) {
         wrapper.style.transform = `scale(${scale})`;
         wrapper.style.transformOrigin = 'top left';
-        wrapper.style.width = `${baseWidth}px`;
+        wrapper.style.width = `${window.innerWidth / scale}px`;
         wrapper.style.height = `${window.innerHeight / scale}px`;
       }
     };
@@ -33,17 +42,15 @@ const App = () => {
   }, []);
 
   // Fetching Store Data & Timer
-  useEffect(() => {
-    const floors = ['ground-floor', 'first-floor', 'restaurant-floor'];
-
-    Promise.all(floors.map(floor =>
-      fetch(`/assets/maps/${floor}.json`).then(res => res.json())
-    ))
-      .then(dataArray => {
+  const loadAllFloors = useCallback(() => {
+    Promise.all(FLOORS.map(floor => fetchFloorData(floor)))
+      .then(payloads => {
+        const nextPayloads = {};
         let combined = [];
-        dataArray.forEach((data, index) => {
-          const floorName = floors[index];
-          const features = data.features
+        payloads.forEach((payload, index) => {
+          const floorName = FLOORS[index];
+          nextPayloads[floorName] = payload;
+          const features = (payload.geojson?.features || [])
             .filter(f => {
               const type = f.properties.type;
               const id = f.properties.id.toLowerCase();
@@ -66,15 +73,28 @@ const App = () => {
           }
         });
 
+        setFloorPayloads(nextPayloads);
         setAllStores(Array.from(uniqueStoresMap.values()));
       })
       .catch(err => console.error("Error loading master store list:", err));
+  }, []);
+
+  useEffect(() => {
+    loadAllFloors();
 
     const timer = setInterval(() => {
       setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+
+    const refreshTimer = isSupabaseConfigured
+      ? setInterval(loadAllFloors, REFRESH_INTERVAL_MS)
+      : null;
+
+    return () => {
+      clearInterval(timer);
+      if (refreshTimer) clearInterval(refreshTimer);
+    };
+  }, [loadAllFloors]);
 
   const handleStoreClick = (id) => {
     if (!id) {
@@ -122,11 +142,16 @@ const App = () => {
           <FloorMap
             key={activeFloor}
             floor={activeFloor}
+            floorData={floorPayloads[activeFloor]?.geojson}
+            routes={floorPayloads[activeFloor]?.routes}
             selectedId={selectedStoreId}
             onMapClick={handleStoreClick}
             showRoute={showRoute}
           />
         </div>
+
+        <div className="map-overlay-title" style={{ pointerEvents: 'none' }}>THE NORTH WALK</div>
+        <Legend />
 
         {selectedStoreId && selectedStoreData && (
           <div className="store-details-panel">
@@ -135,7 +160,7 @@ const App = () => {
             <div className="panel-header">
               <div className="panel-logo-bg">
                 <img
-                  src={`/assets/logos/${selectedStoreId.replace(/-[0-9]$/, '')}.png`}
+                  src={selectedStoreData.properties.logo_url || `/assets/logos/${selectedStoreId.replace(/-[0-9]$/, '')}.png`}
                   onError={(e) => e.target.src = '/assets/logos/default.png'}
                   alt="logo"
                 />
@@ -186,6 +211,13 @@ const App = () => {
       />
     </div>
   );
+};
+
+const App = () => {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    return <AdminApp />;
+  }
+  return <KioskApp />;
 };
 
 export default App;
