@@ -13,6 +13,7 @@ const UnitEditor = ({
   onUnitChange,
   onSaved,
   onDeleted,
+  onCancelDraft,
 }) => {
   const [form, setForm] = useState(unit);
   const [saving, setSaving] = useState(false);
@@ -213,9 +214,13 @@ const UnitEditor = ({
             Mark Empty
           </button>
         )}
-        {form.id && (
+        {form.id ? (
           <button type="button" className="admin-btn admin-btn-danger" onClick={handleDelete} disabled={saving}>
             Delete
+          </button>
+        ) : (
+          <button type="button" className="admin-btn admin-btn-danger" onClick={onCancelDraft} disabled={saving}>
+            Delete Draft
           </button>
         )}
       </div>

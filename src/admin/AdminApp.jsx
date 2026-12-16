@@ -384,7 +384,14 @@ const AdminApp = () => {
           }}
           onDeleted={() => {
             setSelectedUnit(null);
+            setRouteMode(false);
+            setPlaceMode(false);
             loadUnits(floor);
+          }}
+          onCancelDraft={() => {
+            setSelectedUnit(null);
+            setRouteMode(false);
+            setPlaceMode(false);
           }}
         />
       </div>
