@@ -3,6 +3,25 @@ import { uploadStoreLogo, saveAdminUnit, deleteAdminUnit } from '../services/map
 
 const STORE_TYPES = ['retail', 'food', 'fun', 'banking', 'empty', 'service'];
 
+const FACILITY_ICONS = [
+  { key: 'lift', file: 'elevator', label: 'Elevator' },
+  { key: 'stair', file: 'stairs', label: 'Stairs' },
+  { key: 'male-restroom', file: 'male-restroom', label: 'Male Restroom' },
+  { key: 'female-restroom', file: 'female-restroom', label: 'Female Restroom' },
+  { key: 'escalator_up', file: 'escalator_up', label: 'Escalator Up' },
+  { key: 'escalator_down', file: 'escalator_down', label: 'Escalator Down' },
+  { key: 'entry', file: 'entry', label: 'Entry' },
+  { key: 'exit', file: 'exit', label: 'Exit' },
+  { key: 'parking', file: 'parking', label: 'Parking' },
+];
+
+const getIconFile = (iconKey) => {
+  if (!iconKey) return null;
+  if (iconKey === 'lift') return 'elevator';
+  if (iconKey === 'stair') return 'stairs';
+  return iconKey;
+};
+
 const UnitEditor = ({
   unit,
   actorEmail,
@@ -18,10 +37,12 @@ const UnitEditor = ({
   const [form, setForm] = useState(unit);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const [status, setStatus] = useState({ type: '', message: '' });
 
   useEffect(() => {
     setForm(unit);
+    setImgFailed(false);
     setStatus({ type: '', message: '' });
   }, [unit]);
 
@@ -37,6 +58,9 @@ const UnitEditor = ({
 
   const updateField = (key, value) => {
     const next = { ...form, [key]: value };
+    if (key === 'logo_url' || key === 'icon' || key === 'slug' || key === 'type') {
+      setImgFailed(false);
+    }
     setForm(next);
     onUnitChange(next);
   };
@@ -162,18 +186,63 @@ const UnitEditor = ({
         />
       </div>
 
-      <div className="admin-field">
-        <label>Store Logo</label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <img
-            className="admin-logo-preview"
-            src={form.logo_url || `/assets/logos/${form.slug}.png`}
-            onError={(e) => { e.target.src = '/assets/logos/default.png'; }}
-            alt="logo preview"
-          />
-          <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" onChange={handleLogoUpload} disabled={uploading} />
+      {form.type === 'service' ? (
+        <div className="admin-field">
+          <label>Facility Icon</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+            {getIconFile(form.icon) ? (
+              <img
+                key={form.icon}
+                className="admin-logo-preview"
+                src={`/assets/icons/${getIconFile(form.icon)}.svg`}
+                alt={form.icon}
+              />
+            ) : (
+              <div className="admin-logo-empty">No icon</div>
+            )}
+            <span style={{ fontSize: 13, color: '#475569' }}>
+              Choose an icon below to display on the map:
+            </span>
+          </div>
+          <div className="admin-icon-grid">
+            {FACILITY_ICONS.map((ic) => (
+              <button
+                key={ic.key}
+                type="button"
+                className={`admin-icon-choice ${form.icon === ic.key ? 'active' : ''}`}
+                onClick={() => updateField('icon', ic.key)}
+                title={ic.label}
+              >
+                <img src={`/assets/icons/${ic.file}.svg`} alt={ic.label} />
+                <span>{ic.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="admin-field">
+          <label>Store Logo</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {(() => {
+              const cleanSlug = (form.slug || '').replace(/-[0-9]$/, '');
+              const previewSrc = form.logo_url || (cleanSlug ? `/assets/logos/${cleanSlug}.png` : '');
+              if (!previewSrc || imgFailed) {
+                return <div className="admin-logo-empty">No logo</div>;
+              }
+              return (
+                <img
+                  key={previewSrc}
+                  className="admin-logo-preview"
+                  src={previewSrc}
+                  onError={() => setImgFailed(true)}
+                  alt="logo preview"
+                />
+              );
+            })()}
+            <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" onChange={handleLogoUpload} disabled={uploading} />
+          </div>
+        </div>
+      )}
 
       <div className="admin-field">
         <label>Map Position &amp; Directions ({routeList.length} waypoints)</label>
