@@ -11,12 +11,6 @@ import { isSupabaseConfigured } from './services/supabaseClient';
 const FLOORS = ['ground-floor', 'first-floor', 'restaurant-floor'];
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
-const FLOOR_LABELS = {
-  'ground-floor': 'Ground Floor',
-  'first-floor': '1st Floor',
-  'restaurant-floor': 'Restaurant Floor',
-};
-
 const KioskApp = () => {
   const [selectedStoreId, setSelectedStoreId] = useState(null);
   const [currentTime, setCurrentTime] = useState("");
@@ -156,10 +150,6 @@ const KioskApp = () => {
   };
 
   const selectedStoreData = allStores.find(s => s.properties.id === selectedStoreId);
-  const selectedFeatureOnFloor = (floorPayloads[activeFloor]?.geojson?.features || [])
-    .find(f => f.properties.id === selectedStoreId);
-  const selectedTargetName = selectedStoreData?.properties?.name || selectedFeatureOnFloor?.properties?.name;
-  const showMultiFloorBanner = Boolean(selectedStoreId && activeFloor !== 'ground-floor' && selectedTargetName);
 
   return (
     <div className="kiosk-wrapper">
@@ -191,26 +181,6 @@ const KioskApp = () => {
             showRoute={showRoute}
           />
         </div>
-
-        {showMultiFloorBanner && (
-          <div className="multi-floor-banner" role="status">
-            <span className="banner-floor-tag">{FLOOR_LABELS[activeFloor]}</span>
-            <span className="banner-text">
-              Take the escalator or lift up to reach <strong>{selectedTargetName}</strong>
-            </span>
-            <button
-              type="button"
-              className="banner-link-btn"
-              onClick={() => {
-                setActiveFloor('ground-floor');
-                setSelectedStoreId('escalator_up');
-                setShowRoute(true);
-              }}
-            >
-              View GF Escalator
-            </button>
-          </div>
-        )}
 
         <div className="map-overlay-title" style={{ pointerEvents: 'none' }}>THE NORTH WALK</div>
         <Legend />

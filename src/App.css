@@ -368,58 +368,6 @@ html {
     transition: all 0.2s ease;
 }
 
-.multi-floor-banner {
-    position: absolute;
-    top: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 10px 18px;
-    background: #ffffff;
-    color: #1e293b;
-    border: 1px solid #cbd5e1;
-    border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-    z-index: 120;
-    white-space: nowrap;
-    font-size: 15px;
-}
-
-.banner-floor-tag {
-    background: #3A6A95;
-    color: #ffffff;
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-size: 13px;
-    letter-spacing: 0.3px;
-}
-
-.banner-text {
-    color: #334155;
-}
-
-.banner-text strong {
-    color: #0f172a;
-}
-
-.banner-link-btn {
-    padding: 6px 12px;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    color: #3A6A95;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.banner-link-btn:hover {
-    background: #f1f5f9;
-}
-
 .reset-view-btn:active {
     transform: scale(0.95);
     background: #f1f5f9;
