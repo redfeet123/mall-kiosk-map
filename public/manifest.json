@@ -1,0 +1,17 @@
+{
+  "name": "The North Walk — Mall Kiosk",
+  "short_name": "North Walk",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#ffffff",
+  "theme_color": "#3A6A95",
+  "icons": [
+    {
+      "src": "/assets/logos/default.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+

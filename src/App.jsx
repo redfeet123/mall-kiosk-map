@@ -11,6 +11,12 @@ import { isSupabaseConfigured } from './services/supabaseClient';
 const FLOORS = ['ground-floor', 'first-floor', 'restaurant-floor'];
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 
+const FLOOR_LABELS = {
+  'ground-floor': 'Ground Floor',
+  'first-floor': '1st Floor',
+  'restaurant-floor': 'Restaurant Floor',
+};
+
 const KioskApp = () => {
   const [selectedStoreId, setSelectedStoreId] = useState(null);
   const [currentTime, setCurrentTime] = useState("");
@@ -36,9 +42,42 @@ const KioskApp = () => {
     };
 
     window.addEventListener('resize', handleScaling);
+    document.addEventListener('fullscreenchange', handleScaling);
+    document.addEventListener('webkitfullscreenchange', handleScaling);
     handleScaling();
 
-    return () => window.removeEventListener('resize', handleScaling);
+    // Auto-enter fullscreen on first tap for old Android / kiosk browsers
+    const requestKioskFullscreen = () => {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (isFs) return;
+      const el = document.documentElement;
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+      if (typeof fn === 'function') {
+        try {
+          const res = fn.call(el);
+          if (res && typeof res.then === 'function') {
+            res.then(() => {
+              window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {});
+            }).catch(() => {});
+          }
+        } catch {
+          // Ignore browsers that disallow programmatic fullscreen
+        }
+      }
+    };
+
+    // Use capture phase on click/touchend so OrbitControls or stopPropagation can't block it,
+    // and desktop/Android Chrome recognize it as a trusted user activation for requestFullscreen.
+    document.addEventListener('click', requestKioskFullscreen, true);
+    document.addEventListener('touchend', requestKioskFullscreen, { capture: true, passive: true });
+
+    return () => {
+      window.removeEventListener('resize', handleScaling);
+      document.removeEventListener('fullscreenchange', handleScaling);
+      document.removeEventListener('webkitfullscreenchange', handleScaling);
+      document.removeEventListener('click', requestKioskFullscreen, true);
+      document.removeEventListener('touchend', requestKioskFullscreen, true);
+    };
   }, []);
 
   // Fetching Store Data & Timer
@@ -117,6 +156,10 @@ const KioskApp = () => {
   };
 
   const selectedStoreData = allStores.find(s => s.properties.id === selectedStoreId);
+  const selectedFeatureOnFloor = (floorPayloads[activeFloor]?.geojson?.features || [])
+    .find(f => f.properties.id === selectedStoreId);
+  const selectedTargetName = selectedStoreData?.properties?.name || selectedFeatureOnFloor?.properties?.name;
+  const showMultiFloorBanner = Boolean(selectedStoreId && activeFloor !== 'ground-floor' && selectedTargetName);
 
   return (
     <div className="kiosk-wrapper">
@@ -140,7 +183,6 @@ const KioskApp = () => {
 
         <div className="canvas-container-wrapper" style={{ width: '100%', height: '100%' }}>
           <FloorMap
-            key={activeFloor}
             floor={activeFloor}
             floorData={floorPayloads[activeFloor]?.geojson}
             routes={floorPayloads[activeFloor]?.routes}
@@ -149,6 +191,26 @@ const KioskApp = () => {
             showRoute={showRoute}
           />
         </div>
+
+        {showMultiFloorBanner && (
+          <div className="multi-floor-banner" role="status">
+            <span className="banner-floor-tag">{FLOOR_LABELS[activeFloor]}</span>
+            <span className="banner-text">
+              Take the escalator or lift up to reach <strong>{selectedTargetName}</strong>
+            </span>
+            <button
+              type="button"
+              className="banner-link-btn"
+              onClick={() => {
+                setActiveFloor('ground-floor');
+                setSelectedStoreId('escalator_up');
+                setShowRoute(true);
+              }}
+            >
+              View GF Escalator
+            </button>
+          </div>
+        )}
 
         <div className="map-overlay-title" style={{ pointerEvents: 'none' }}>THE NORTH WALK</div>
         <Legend />
@@ -207,6 +269,7 @@ const KioskApp = () => {
       <Sidebar
         stores={allStores}
         time={currentTime}
+        selectedStoreId={selectedStoreId}
         onStoreSelect={handleStoreClick}
       />
     </div>

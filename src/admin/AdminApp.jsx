@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { fetchAdminUnits } from '../services/mapService';
+import { snapOrthogonalPath } from '../utils/routeGeometry';
 import AdminLogin from './AdminLogin';
 import UnitEditor from './UnitEditor';
 import './Admin.css';
@@ -117,7 +118,15 @@ const AdminApp = () => {
     const existing = Array.isArray(selectedUnit.route_points)
       ? (Array.isArray(selectedUnit.route_points[0]) ? selectedUnit.route_points[0] : selectedUnit.route_points)
       : [];
-    setSelectedUnit({ ...selectedUnit, route_points: [...existing, { x, y }] });
+    const nextPoint = existing.length > 0
+      ? (() => {
+          const prev = existing[existing.length - 1];
+          return Math.abs(y - prev.y) <= Math.abs(x - prev.x)
+            ? { x, y: prev.y }
+            : { x: prev.x, y };
+        })()
+      : { x, y };
+    setSelectedUnit({ ...selectedUnit, route_points: snapOrthogonalPath([...existing, nextPoint]) });
   };
 
   const handleAddKiosk = () => {

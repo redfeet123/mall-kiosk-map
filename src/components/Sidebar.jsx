@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
 
-const Sidebar = ({ stores, time, onStoreSelect }) => {
-    const [searchQuery, setSearchQuery] = useState("");
+const CATEGORY_FILTERS = [
+    { id: 'all', label: 'All' },
+    { id: 'retail', label: 'Fashion' },
+    { id: 'food', label: 'Dining' },
+    { id: 'fun', label: 'Entertainment' },
+    { id: 'banking', label: 'Banking' },
+];
 
-    // 1. Filter: Retail, Food, Fun, aur Banking types ko nikaalna
-    // Hum sirf unhe dikhayenge jin ka valid name ho
+const Sidebar = ({ stores, time, selectedStoreId, onStoreSelect }) => {
+    const [searchQuery, setSearchQuery] = useState("");
+    const [activeCategory, setActiveCategory] = useState("all");
+
     const allBrandsRaw = stores.filter(s =>
         (s.properties.type === 'retail' || s.properties.type === 'food' || s.properties.type === 'fun' || s.properties.type === 'banking') &&
         s.properties.name
     );
 
-    // 2. Unique List Logic: 
-    // Agar ek hi brand ke multiple units hain (e.g. Peak-A-Bear-1, Peak-A-Bear-2), 
-    // toh list mein sirf ek dafa dikhayein.
     const uniqueBrands = [];
     const seenNames = new Set();
 
@@ -24,36 +28,22 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
         }
     });
 
-    // 3. Search Logic (alphabetical so new stores land in the right place)
     const filtered = uniqueBrands
+        .filter(s => activeCategory === 'all' || s.properties.type === activeCategory)
         .filter(s => s.properties.name.toLowerCase().includes(searchQuery.toLowerCase()))
         .sort((a, b) => a.properties.name.localeCompare(b.properties.name));
 
-    // 4. Logo File Name Cleaner
-    // Agar ID 'hush-puppies-1' hai toh '-1' hata kar 'hush-puppies.png' dhoondega
-    const getLogoName = (id) => {
-        return id.replace(/-[0-9]$/, '');
-    };
+    const getLogoName = (id) => id.replace(/-[0-9]$/, '');
 
-    // ✨ NAYA: Enter key handler - keyboard band aur shop select
     const handleKeyDown = (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-
-            // Agar filtered results mein kuch hai toh pehla result select karo
             if (filtered.length > 0) {
                 const firstStore = filtered[0];
-
-                // Keyboard band karo - input se focus hata do
                 e.target.blur();
-
-                // Thoda delay ke baad select karo (keyboard animation ke liye)
                 setTimeout(() => {
                     onStoreSelect(firstStore.properties.id);
                 }, 100);
-
-                // Optional: Search clear bhi kar do selection ke baad
-                // setSearchQuery("");
             }
         }
     };
@@ -61,8 +51,15 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
     return (
         <aside className="directory-section">
             <header className="directory-header">
-                <div className="kiosk-time">{time}</div>
-                <h1>STORES & DINING</h1>
+                <div className="sidebar-brand-row">
+                    <img
+                        src="/assets/logos/north-walk-logo.png"
+                        alt="The North Walk"
+                        className="sidebar-brand-logo"
+                    />
+                    <div className="kiosk-time">{time}</div>
+                </div>
+                <h1>STORES &amp; DINING</h1>
                 <div className="search-container">
                     <input
                         type="text"
@@ -79,6 +76,21 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
                         <button className="clear-search" onClick={() => setSearchQuery("")}>×</button>
                     )}
                 </div>
+
+                <div className="category-filter-bar" role="tablist" aria-label="Filter stores by category">
+                    {CATEGORY_FILTERS.map((cat) => (
+                        <button
+                            key={cat.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeCategory === cat.id}
+                            className={`category-pill-btn ${activeCategory === cat.id ? 'active' : ''}`}
+                            onClick={() => setActiveCategory(cat.id)}
+                        >
+                            {cat.label}
+                        </button>
+                    ))}
+                </div>
             </header>
 
             <div className="store-list">
@@ -86,11 +98,12 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
                     filtered.map(store => {
                         const { id, name, type } = store.properties;
                         const logoFileName = getLogoName(id);
+                        const isSelected = selectedStoreId === id;
 
                         return (
                             <div
                                 key={id}
-                                className="store-item"
+                                className={`store-item ${isSelected ? 'selected' : ''}`}
                                 onClick={() => onStoreSelect(id)}
                             >
                                 <div className="logo-wrapper">
@@ -108,8 +121,8 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
                                     <span className="store-name">{name}</span>
                                     <span className={`store-category-pill ${type}`}>
                                         {type === 'food' ? 'Dining' :
-                                            type === 'fun' ? 'Entertainment' :
-                                                type === 'banking' ? 'Banking' : 'Fashion'}
+                                         type === 'fun' ? 'Entertainment' :
+                                         type === 'banking' ? 'Banking' : 'Fashion'}
                                     </span>
                                 </div>
                                 <div className="arrow-icon">→</div>
@@ -118,7 +131,7 @@ const Sidebar = ({ stores, time, onStoreSelect }) => {
                     })
                 ) : (
                     <div className="no-results">
-                        <p>No brands found matching "{searchQuery}"</p>
+                        <p>No brands found{searchQuery ? ` matching "${searchQuery}"` : ' in this category'}</p>
                     </div>
                 )}
             </div>
