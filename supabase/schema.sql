@@ -108,3 +108,14 @@ drop policy if exists "Authenticated staff can update logos" on storage.objects;
 create policy "Authenticated staff can update logos"
   on storage.objects for update to authenticated using (bucket_id = 'logos');
 
+-- 6. Enable Realtime on units so kiosks refresh instantly on admin edits
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'units'
+  ) then
+    alter publication supabase_realtime add table public.units;
+  end if;
+end $$;
+

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 const CATEGORY_FILTERS = [
     { id: 'all', label: 'All' },
@@ -8,9 +8,21 @@ const CATEGORY_FILTERS = [
     { id: 'banking', label: 'Banking' },
 ];
 
-const Sidebar = ({ stores, time, selectedStoreId, onStoreSelect }) => {
+const Sidebar = ({ stores, time, selectedStoreId, onStoreSelect, resetSignal }) => {
     const [searchQuery, setSearchQuery] = useState("");
     const [activeCategory, setActiveCategory] = useState("all");
+    const listRef = useRef(null);
+
+    // Reset search, category filter, and scroll position on idle reset
+    useEffect(() => {
+        if (!resetSignal) return;
+        const t = setTimeout(() => {
+            setSearchQuery("");
+            setActiveCategory("all");
+            if (listRef.current) listRef.current.scrollTop = 0;
+        }, 0);
+        return () => clearTimeout(t);
+    }, [resetSignal]);
 
     const allBrandsRaw = stores.filter(s =>
         (s.properties.type === 'retail' || s.properties.type === 'food' || s.properties.type === 'fun' || s.properties.type === 'banking') &&
@@ -93,7 +105,7 @@ const Sidebar = ({ stores, time, selectedStoreId, onStoreSelect }) => {
                 </div>
             </header>
 
-            <div className="store-list">
+            <div className="store-list" ref={listRef}>
                 {filtered.length > 0 ? (
                     filtered.map(store => {
                         const { id, name, type } = store.properties;

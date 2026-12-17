@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import FloorMap from './components/FloorMap';
 import Legend from './components/Legend';
@@ -6,10 +6,12 @@ import AdminApp from './admin/AdminApp';
 import './App.css';
 import { getKioskScale } from './utils/kioskScale';
 import { fetchFloorData } from './services/mapService';
-import { isSupabaseConfigured } from './services/supabaseClient';
+import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 
 const FLOORS = ['ground-floor', 'first-floor', 'restaurant-floor'];
-const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const REFRESH_INTERVAL_MS = 30 * 1000; // Check for admin updates every 30s (no-op if unchanged)
+const IDLE_RESET_MS = 60 * 1000;       // Reset map, floor, and sidebar after 60s of inactivity
+const DEPLOY_CHECK_MS = 60 * 1000;     // Check for new Netlify deploys every 60s
 
 const KioskApp = () => {
   const [selectedStoreId, setSelectedStoreId] = useState(null);
@@ -18,6 +20,8 @@ const KioskApp = () => {
   const [floorPayloads, setFloorPayloads] = useState({});
   const [allStores, setAllStores] = useState([]);
   const [showRoute, setShowRoute] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const lastPayloadHashRef = useRef('');
 
   // Scaling Logic for Kiosk Resolution
   useEffect(() => {
@@ -60,6 +64,10 @@ const KioskApp = () => {
       }
     };
 
+    // Attempt fullscreen immediately on load (succeeds in permissive kiosk WebViews);
+    // standard browsers silently reject until the first tap below.
+    requestKioskFullscreen();
+
     // Use capture phase on click/touchend so OrbitControls or stopPropagation can't block it,
     // and desktop/Android Chrome recognize it as a trusted user activation for requestFullscreen.
     document.addEventListener('click', requestKioskFullscreen, true);
@@ -74,10 +82,15 @@ const KioskApp = () => {
     };
   }, []);
 
-  // Fetching Store Data & Timer
+  // Fetching Store Data & Auto-Sync when admin changes anything
   const loadAllFloors = useCallback(() => {
     Promise.all(FLOORS.map(floor => fetchFloorData(floor)))
       .then(payloads => {
+        // Skip state updates when nothing changed so polling never flickers the map
+        const hash = JSON.stringify(payloads.map(p => ({ g: p.geojson, r: p.routes })));
+        if (hash === lastPayloadHashRef.current) return;
+        lastPayloadHashRef.current = hash;
+
         const nextPayloads = {};
         let combined = [];
         payloads.forEach((payload, index) => {
@@ -123,11 +136,74 @@ const KioskApp = () => {
       ? setInterval(loadAllFloors, REFRESH_INTERVAL_MS)
       : null;
 
+    // Instant refresh via Supabase Realtime when units change in /admin
+    let realtimeChannel = null;
+    if (isSupabaseConfigured && supabase) {
+      realtimeChannel = supabase
+        .channel('kiosk-units-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'units' }, () => {
+          loadAllFloors();
+        })
+        .subscribe();
+    }
+
     return () => {
       clearInterval(timer);
       if (refreshTimer) clearInterval(refreshTimer);
+      if (realtimeChannel && supabase) {
+        supabase.removeChannel(realtimeChannel);
+      }
     };
   }, [loadAllFloors]);
+
+  // Idle auto-reset: return to Ground Floor, default camera, and clean sidebar after 60s of inactivity
+  useEffect(() => {
+    let idleTimer = null;
+
+    const resetKioskView = () => {
+      setActiveFloor('ground-floor');
+      setSelectedStoreId(null);
+      setShowRoute(false);
+      setResetSignal(n => n + 1);
+    };
+
+    const bumpIdleTimer = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(resetKioskView, IDLE_RESET_MS);
+    };
+
+    const events = ['pointerdown', 'touchstart', 'wheel', 'keydown', 'click'];
+    events.forEach(evt => window.addEventListener(evt, bumpIdleTimer, { passive: true, capture: true }));
+    bumpIdleTimer();
+
+    return () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      events.forEach(evt => window.removeEventListener(evt, bumpIdleTimer, true));
+    };
+  }, []);
+
+  // Auto-reload when a new Netlify build is deployed (production builds only)
+  useEffect(() => {
+    const currentScript = document.querySelector('script[type="module"][src*="/assets/"]')?.getAttribute('src');
+    if (!currentScript) return; // Skip during local Vite dev
+
+    const checkForNewDeploy = async () => {
+      try {
+        const res = await fetch(`/?_t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const html = await res.text();
+        const match = html.match(/src="(\/assets\/[^"]+\.js)"/);
+        if (match && match[1] && match[1] !== currentScript) {
+          window.location.reload();
+        }
+      } catch {
+        // Offline — stay on current cached bundle
+      }
+    };
+
+    const deployTimer = setInterval(checkForNewDeploy, DEPLOY_CHECK_MS);
+    return () => clearInterval(deployTimer);
+  }, []);
 
   const handleStoreClick = (id) => {
     if (!id) {
@@ -179,6 +255,7 @@ const KioskApp = () => {
             selectedId={selectedStoreId}
             onMapClick={handleStoreClick}
             showRoute={showRoute}
+            resetSignal={resetSignal}
           />
         </div>
 
@@ -241,6 +318,7 @@ const KioskApp = () => {
         time={currentTime}
         selectedStoreId={selectedStoreId}
         onStoreSelect={handleStoreClick}
+        resetSignal={resetSignal}
       />
     </div>
   );

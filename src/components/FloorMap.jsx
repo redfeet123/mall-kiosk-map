@@ -22,7 +22,7 @@ const ICON_NAMES = [
     'female-restroom',
 ];
 
-const FloorMap = ({ floor, floorData, routes, selectedId, onMapClick, showRoute }) => {
+const FloorMap = ({ floor, floorData, routes, selectedId, onMapClick, showRoute, resetSignal }) => {
     const mountRef = useRef(null);
     const sceneRef = useRef(new THREE.Scene());
     const floorGroupRef = useRef(null);
@@ -548,6 +548,13 @@ const FloorMap = ({ floor, floorData, routes, selectedId, onMapClick, showRoute 
             controlsRef.current.update();
         }
     };
+
+    // Reset camera when the kiosk idle timer fires
+    useEffect(() => {
+        if (resetSignal > 0) {
+            resetCamera();
+        }
+    }, [resetSignal]);
 
     return (
         <section className="map-section" style={{ position: 'relative', width: '100%', height: '100%' }}>
