@@ -16,6 +16,7 @@ const DEPLOY_CHECK_MS = 60 * 1000;     // Check for new Netlify deploys every 60
 const KioskApp = () => {
   const [selectedStoreId, setSelectedStoreId] = useState(null);
   const [currentTime, setCurrentTime] = useState("");
+  const [currentDate, setCurrentDate] = useState("");
   const [activeFloor, setActiveFloor] = useState('ground-floor');
   const [floorPayloads, setFloorPayloads] = useState({});
   const [allStores, setAllStores] = useState([]);
@@ -128,9 +129,13 @@ const KioskApp = () => {
   useEffect(() => {
     loadAllFloors();
 
-    const timer = setInterval(() => {
-      setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    }, 1000);
+    const updateClock = () => {
+      const now = new Date();
+      setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      setCurrentDate(now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase());
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
 
     const refreshTimer = isSupabaseConfigured
       ? setInterval(loadAllFloors, REFRESH_INTERVAL_MS)
@@ -335,6 +340,7 @@ const KioskApp = () => {
       <Sidebar
         stores={allStores}
         time={currentTime}
+        date={currentDate}
         selectedStoreId={selectedStoreId}
         onStoreSelect={handleStoreClick}
         resetSignal={resetSignal}
