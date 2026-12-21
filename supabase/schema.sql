@@ -22,12 +22,16 @@ create table if not exists public.units (
   icon text,
   description text,
   logo_url text,
+  brand_color text,             -- Optional hex color e.g. '#e0007a' for 3D boundary walls & badges
   polygon jsonb not null,       -- GeoJSON Polygon coordinates: [[[x, y], ...]]
   route_points jsonb,           -- Array of {x, y} or array of routes [[{x, y}, ...]]
   updated_at timestamptz not null default now(),
   updated_by text,
   unique (floor_id, slug)
 );
+
+-- Idempotent migration for existing databases
+alter table public.units add column if not exists brand_color text;
 
 create index if not exists idx_units_floor_id on public.units(floor_id);
 

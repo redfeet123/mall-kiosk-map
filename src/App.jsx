@@ -16,6 +16,7 @@ const DEPLOY_CHECK_MS = 60 * 1000;     // Check for new Netlify deploys every 60
 const KioskApp = () => {
   const [selectedStoreId, setSelectedStoreId] = useState(null);
   const [currentTime, setCurrentTime] = useState("");
+  const [currentDate, setCurrentDate] = useState("");
   const [activeFloor, setActiveFloor] = useState('ground-floor');
   const [floorPayloads, setFloorPayloads] = useState({});
   const [allStores, setAllStores] = useState([]);
@@ -128,9 +129,13 @@ const KioskApp = () => {
   useEffect(() => {
     loadAllFloors();
 
-    const timer = setInterval(() => {
-      setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    }, 1000);
+    const updateClock = () => {
+      const now = new Date();
+      setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      setCurrentDate(now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase());
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
 
     const refreshTimer = isSupabaseConfigured
       ? setInterval(loadAllFloors, REFRESH_INTERVAL_MS)
@@ -205,6 +210,12 @@ const KioskApp = () => {
     return () => clearInterval(deployTimer);
   }, []);
 
+  const handleFloorChange = useCallback((nextFloor) => {
+    setActiveFloor(nextFloor);
+    setSelectedStoreId(null);
+    setShowRoute(false);
+  }, []);
+
   const handleStoreClick = (id) => {
     if (!id) {
       setSelectedStoreId(null);
@@ -226,23 +237,27 @@ const KioskApp = () => {
   };
 
   const selectedStoreData = allStores.find(s => s.properties.id === selectedStoreId);
+  const CATEGORY_LABELS = { retail: 'Fashion', food: 'Dining', fun: 'Entertainment', banking: 'Banking' };
+  const FLOOR_LABELS = { 'ground-floor': 'Ground Floor', 'first-floor': 'First Floor', 'restaurant-floor': 'Restaurant Floor' };
 
   return (
     <div className="kiosk-wrapper">
       <section className="map-section" style={{ position: 'relative', width: '100%', height: '100%' }}>
 
-        <div className="floor-switcher">
+        <div className="floor-switcher" role="group" aria-label="Select Mall Floor">
           {['restaurant-floor', 'first-floor', 'ground-floor'].map(f => (
             <button
               key={f}
+              type="button"
               className={`floor-btn ${activeFloor === f ? 'active' : ''}`}
-              onClick={() => {
-                setActiveFloor(f);
-                setSelectedStoreId(null);
-                setShowRoute(false);
-              }}
+              onClick={() => handleFloorChange(f)}
             >
-              {f === 'ground-floor' ? 'GF' : f === 'first-floor' ? '1F' : 'RF'}
+              <span className="floor-btn-code">
+                {f === 'ground-floor' ? 'GF' : f === 'first-floor' ? '1F' : 'RF'}
+              </span>
+              <span className="floor-btn-sub">
+                {f === 'ground-floor' ? 'Ground' : f === 'first-floor' ? 'First' : 'Dining'}
+              </span>
             </button>
           ))}
         </div>
@@ -250,10 +265,12 @@ const KioskApp = () => {
         <div className="canvas-container-wrapper" style={{ width: '100%', height: '100%' }}>
           <FloorMap
             floor={activeFloor}
+            floorPayloads={floorPayloads}
             floorData={floorPayloads[activeFloor]?.geojson}
             routes={floorPayloads[activeFloor]?.routes}
             selectedId={selectedStoreId}
             onMapClick={handleStoreClick}
+            onFloorChange={handleFloorChange}
             showRoute={showRoute}
             resetSignal={resetSignal}
           />
@@ -275,7 +292,14 @@ const KioskApp = () => {
                 />
               </div>
               <h2>{selectedStoreData.properties.name}</h2>
-              <span className="category-tag">{selectedStoreData.properties.type}</span>
+              <div className="panel-meta-tags">
+                <span className={`category-tag ${selectedStoreData.properties.type}`}>
+                  {CATEGORY_LABELS[selectedStoreData.properties.type] || selectedStoreData.properties.type}
+                </span>
+                <span className="floor-meta-tag">
+                  {FLOOR_LABELS[selectedStoreData.properties.floor] || FLOOR_LABELS[activeFloor]}
+                </span>
+              </div>
             </div>
 
             <div className="panel-body">
@@ -316,6 +340,7 @@ const KioskApp = () => {
       <Sidebar
         stores={allStores}
         time={currentTime}
+        date={currentDate}
         selectedStoreId={selectedStoreId}
         onStoreSelect={handleStoreClick}
         resetSignal={resetSignal}

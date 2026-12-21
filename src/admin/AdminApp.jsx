@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { fetchAdminUnits } from '../services/mapService';
 import { snapOrthogonalPath } from '../utils/routeGeometry';
+import { getAdminUnitColors } from '../data/brandColors';
 import AdminLogin from './AdminLogin';
 import UnitEditor from './UnitEditor';
 import './Admin.css';
@@ -35,7 +36,16 @@ const normalizeRoutes = (routePoints) => {
   return Array.isArray(routePoints[0]) ? routePoints : [routePoints];
 };
 
-const ROUTE_COLORS = ['#dc2626', '#1d4ed8', '#7c3aed'];
+const ROUTE_COLORS = ['#3A6A95', '#1d4ed8', '#7c3aed'];
+
+const CATEGORY_LABELS = {
+  retail: 'Fashion',
+  food: 'Dining',
+  fun: 'Entertainment',
+  banking: 'Banking',
+  empty: 'Empty',
+  service: 'Facility',
+};
 
 const FLOORS = [
   { id: 'ground-floor', label: 'GF' },
@@ -140,6 +150,7 @@ const AdminApp = () => {
       type: 'retail',
       description: '',
       logo_url: null,
+      brand_color: null,
       polygon: [[[900, 500], [960, 500], [960, 560], [900, 560], [900, 500]]],
       route_points: [],
     });
@@ -203,7 +214,14 @@ const AdminApp = () => {
   return (
     <div className="admin-shell">
       <header className="admin-topbar">
-        <h1>THE NORTH WALK — Store Admin</h1>
+        <div className="admin-topbar-brand">
+          <img
+            src="/assets/logos/north-walk-logo.png"
+            alt="The North Walk"
+            className="admin-topbar-logo"
+          />
+          <h1>Store Admin</h1>
+        </div>
         <div className="admin-topbar-actions">
           <span>{session.user.email}</span>
           <a href="/" className="admin-link-btn">View Kiosk</a>
@@ -252,7 +270,7 @@ const AdminApp = () => {
                 onClick={() => { setSelectedUnit(u); setRouteMode(false); setPlaceMode(false); }}
               >
                 <span style={{ fontWeight: 600, fontSize: 13 }}>{u.name}</span>
-                <span className={`admin-badge ${u.type}`}>{u.type}</span>
+                <span className={`admin-badge ${u.type}`}>{CATEGORY_LABELS[u.type] || u.type}</span>
               </button>
             ))}
           </div>
@@ -286,13 +304,16 @@ const AdminApp = () => {
               const isSelected = selectedUnit && (u.id ? selectedUnit.id === u.id : !selectedUnit.id);
               const wall = isWallUnit(u);
               const corridor = isCorridorUnit(u);
+              const brandVisual = getAdminUnitColors(u.slug, u.type, u.brand_color);
               const fill =
-                isSelected ? '#bfdbfe'
-                  : wall ? '#f1f5f9'
-                    : corridor ? '#cbd5e1'
-                      : u.type === 'empty' ? '#e2e8f0'
-                        : u.type === 'service' ? '#fef9c3'
-                          : '#ffffff';
+                wall ? '#f7f4ec'
+                  : corridor ? '#e6e2d8'
+                    : brandVisual.fill;
+              const stroke =
+                isSelected ? '#0f172a'
+                  : wall ? '#cbd5e1'
+                    : corridor ? '#d4cfc4'
+                      : brandVisual.stroke;
               const center = getPolygonCenter(u.polygon);
               const iconName = u.icon === 'lift' ? 'elevator' : (u.icon === 'stair' ? 'stairs' : u.icon);
               const showIcon = Boolean(iconName) && center.w >= 25 && center.h >= 25;
@@ -313,8 +334,8 @@ const AdminApp = () => {
                   <polygon
                     points={pts}
                     fill={fill}
-                    stroke={isSelected ? '#2563eb' : '#64748b'}
-                    strokeWidth={isSelected ? 3.5 : 1.5}
+                    stroke={stroke}
+                    strokeWidth={isSelected ? 4 : (wall || corridor ? 1.5 : 2.8)}
                   />
                   {showIcon && (
                     <image
