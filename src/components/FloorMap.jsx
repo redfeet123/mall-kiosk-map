@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils';
 import { getRenderPixelRatio } from '../utils/kioskScale';
 import { DEFAULT_NAVIGATION_DATA } from '../data/defaultNavigation';
 import { BRAND_COLORS } from '../data/brandColors';
-import { snapOrthogonalPath, sampleUniformPath, roundPathCorners, computePathLength } from '../utils/routeGeometry';
+import { snapOrthogonalPath, sampleUniformPath, roundPathCorners } from '../utils/routeGeometry';
 
 const OFFSET_X = 960;
 const OFFSET_Y = 540;
@@ -235,13 +235,13 @@ function createChevronRibbonTexture(edgeHex, centerHex, maxAnisotropy) {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 64);
 
-    // Crisp forward chevron (>)
+    // Clean, refined forward chevron (>)
     ctx.beginPath();
-    ctx.moveTo(42, 15);
-    ctx.lineTo(82, 32);
-    ctx.lineTo(42, 49);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.lineWidth = 10;
+    ctx.moveTo(46, 17);
+    ctx.lineTo(78, 32);
+    ctx.lineTo(46, 47);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 6.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -383,7 +383,7 @@ function createArrowheadMesh(x, y, z, angleY, colorHex, scale = 1) {
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.98,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -791,7 +791,8 @@ const FloorMap = ({
         const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1) : 1;
 
         const floorY = FLOOR_META[activeFloor]?.y ?? 0;
-        const routeY = floorY + 12;
+        // Sit flush on the corridor floor so the ribbon stays strictly inside the walkway lane
+        const routeY = floorY + 3.5;
         const pathsArray = Array.isArray(allPaths[0]) ? allPaths : [allPaths];
 
         const routeRoot = new THREE.Group();
@@ -804,27 +805,31 @@ const FloorMap = ({
         ];
 
         pathsArray.forEach((singlePath, index) => {
-            const snapped2D = snapOrthogonalPath(singlePath);
-            const rounded2D = roundPathCorners(snapped2D, 20, 6);
+            const snappedRaw = snapOrthogonalPath(singlePath);
+            // Center 1F rear-corridor segments cleanly in the open corridor lane (y=416) between services (397) and shops (447)
+            const snapped2D = activeFloor === 'first-floor'
+                ? snappedRaw.map((p) => (p.y >= 424 && p.y <= 440 ? { x: p.x, y: 416 } : p))
+                : snappedRaw;
+            const rounded2D = roundPathCorners(snapped2D, 14, 6);
             const sampled2D = sampleUniformPath(rounded2D, 10);
             if (sampled2D.length < 2) return;
 
             const pal = ribbonPalettes[index % ribbonPalettes.length];
             const revealDurationSec = 1.6;
 
-            // 1. Subtle ground shadow under ribbon
-            const shadowRibbon = createRibbonGeometry(sampled2D, routeY - 1, 12.5, 36);
+            // 1. Subtle ground shadow under ribbon (true 3D depthTest so walls sit physically in front of rear corridors)
+            const shadowRibbon = createRibbonGeometry(sampled2D, routeY - 0.5, 7.6, 48);
             if (shadowRibbon) {
                 const shadowMat = new THREE.MeshBasicMaterial({
                     color: 0x0f172a,
                     transparent: true,
-                    opacity: 0.16,
+                    opacity: 0.14,
                     side: THREE.DoubleSide,
-                    depthTest: false,
+                    depthTest: true,
                     depthWrite: false,
                 });
                 const shadowMesh = new THREE.Mesh(shadowRibbon.geometry, shadowMat);
-                shadowMesh.renderOrder = 9988;
+                shadowMesh.renderOrder = 10;
                 shadowMesh.geometry.setDrawRange(0, 0);
                 shadowMesh.userData = {
                     isRibbonReveal: true,
@@ -836,18 +841,18 @@ const FloorMap = ({
             }
 
             // 2. Crisp white outer border casing
-            const casingRibbon = createRibbonGeometry(sampled2D, routeY, 10.2, 36);
+            const casingRibbon = createRibbonGeometry(sampled2D, routeY, 6.5, 48);
             if (casingRibbon) {
                 const casingMat = new THREE.MeshBasicMaterial({
                     color: 0xffffff,
                     transparent: true,
                     opacity: 0.96,
                     side: THREE.DoubleSide,
-                    depthTest: false,
+                    depthTest: true,
                     depthWrite: false,
                 });
                 const casingMesh = new THREE.Mesh(casingRibbon.geometry, casingMat);
-                casingMesh.renderOrder = 9991;
+                casingMesh.renderOrder = 11;
                 casingMesh.geometry.setDrawRange(0, 0);
                 casingMesh.userData = {
                     isRibbonReveal: true,
@@ -858,8 +863,8 @@ const FloorMap = ({
                 routeRoot.add(casingMesh);
             }
 
-            // 3. Flowing directional chevron inner ribbon
-            const coreRibbon = createRibbonGeometry(sampled2D, routeY + 0.5, 6.8, 34);
+            // 3. Sleek flowing directional chevron inner ribbon
+            const coreRibbon = createRibbonGeometry(sampled2D, routeY + 0.3, 4.5, 48);
             if (coreRibbon) {
                 const chevronTex = createChevronRibbonTexture(pal.edge, pal.center, maxAniso);
                 const coreMat = new THREE.MeshBasicMaterial({
@@ -867,11 +872,11 @@ const FloorMap = ({
                     transparent: true,
                     opacity: 0.98,
                     side: THREE.DoubleSide,
-                    depthTest: false,
+                    depthTest: true,
                     depthWrite: false,
                 });
                 const coreMesh = new THREE.Mesh(coreRibbon.geometry, coreMat);
-                coreMesh.renderOrder = 9994;
+                coreMesh.renderOrder = 12;
                 coreMesh.geometry.setDrawRange(0, 0);
                 coreMesh.userData = {
                     isRibbonReveal: true,
@@ -889,34 +894,34 @@ const FloorMap = ({
             const sz = startPt.y - OFFSET_Y;
 
             const startOuter = new THREE.Mesh(
-                new THREE.CircleGeometry(11, 24),
+                new THREE.CircleGeometry(8.5, 24),
                 new THREE.MeshBasicMaterial({
                     color: 0xffffff,
                     side: THREE.DoubleSide,
-                    depthTest: false,
+                    depthTest: true,
                     depthWrite: false,
                 })
             );
             startOuter.rotation.x = -Math.PI / 2;
-            startOuter.position.set(sx, routeY + 0.8, sz);
-            startOuter.renderOrder = 9996;
+            startOuter.position.set(sx, routeY + 0.5, sz);
+            startOuter.renderOrder = 13;
             routeRoot.add(startOuter);
 
             const startInner = new THREE.Mesh(
-                new THREE.CircleGeometry(7, 24),
+                new THREE.CircleGeometry(5.5, 24),
                 new THREE.MeshBasicMaterial({
                     color: NORTH_WALK_BLUE,
                     side: THREE.DoubleSide,
-                    depthTest: false,
+                    depthTest: true,
                     depthWrite: false,
                 })
             );
             startInner.rotation.x = -Math.PI / 2;
-            startInner.position.set(sx, routeY + 1.0, sz);
-            startInner.renderOrder = 9997;
+            startInner.position.set(sx, routeY + 0.7, sz);
+            startInner.renderOrder = 14;
             routeRoot.add(startInner);
 
-            // Show crisp upright "START" badge on upper floors (1F / RF)
+            // Compact upright "START" badge seated cleanly above the origin on upper floors (1F / RF)
             if (index === 0 && activeFloor !== 'ground-floor' && routeStartTextureRef.current) {
                 const startSprite = new THREE.Sprite(
                     new THREE.SpriteMaterial({
@@ -926,46 +931,46 @@ const FloorMap = ({
                         depthWrite: false,
                     })
                 );
-                startSprite.scale.set(78, 34, 1);
+                startSprite.scale.set(60, 26, 1);
                 startSprite.center.set(0.5, 0.0);
-                startSprite.position.set(sx, routeY + 14, sz);
-                startSprite.renderOrder = 10002;
+                startSprite.position.set(sx, routeY + 10, sz + 14);
+                startSprite.renderOrder = 9920;
                 routeRoot.add(startSprite);
             }
 
-            // 5. Destination directional arrowhead + double pulsing brand-colored arrival rings
+            // 5. Destination directional arrowhead + subtle pulsing arrival rings
             const endPt = sampled2D[sampled2D.length - 1];
             const prevPt = sampled2D[sampled2D.length - 2];
             const ex = endPt.x - OFFSET_X;
             const ez = endPt.y - OFFSET_Y;
             const endAngle = Math.atan2(endPt.y - prevPt.y, endPt.x - prevPt.x);
 
-            const arrowOuter = createArrowheadMesh(ex, routeY + 1.0, ez, endAngle, 0xffffff, 1.35);
-            arrowOuter.renderOrder = 9998;
+            const arrowOuter = createArrowheadMesh(ex, routeY + 0.7, ez, endAngle, 0xffffff, 1.0);
+            arrowOuter.renderOrder = 15;
             arrowOuter.visible = false;
             arrowOuter.userData = { isDestCap: true };
             routeRoot.add(arrowOuter);
 
-            const arrowInner = createArrowheadMesh(ex, routeY + 1.3, ez, endAngle, pal.ring, 1.0);
-            arrowInner.renderOrder = 9999;
+            const arrowInner = createArrowheadMesh(ex, routeY + 0.9, ez, endAngle, pal.ring, 0.72);
+            arrowInner.renderOrder = 16;
             arrowInner.visible = false;
             arrowInner.userData = { isDestCap: true };
             routeRoot.add(arrowInner);
 
             [0, Math.PI / 2].forEach((offsetPhase) => {
-                const ringGeo = new THREE.RingGeometry(11, 19, 32);
+                const ringGeo = new THREE.RingGeometry(8, 14, 32);
                 const ringMat = new THREE.MeshBasicMaterial({
                     color: pal.ring,
                     side: THREE.DoubleSide,
                     transparent: true,
-                    opacity: 0.85,
-                    depthTest: false,
+                    opacity: 0.8,
+                    depthTest: true,
                     depthWrite: false,
                 });
                 const ringMesh = new THREE.Mesh(ringGeo, ringMat);
                 ringMesh.rotation.x = -Math.PI / 2;
-                ringMesh.position.set(ex, routeY + 0.6, ez);
-                ringMesh.renderOrder = 9995;
+                ringMesh.position.set(ex, routeY + 0.4, ez);
+                ringMesh.renderOrder = 13;
                 ringMesh.visible = false;
                 ringMesh.userData = { isDestRing: true, phase: offsetPhase + index * 0.7 };
                 routeRoot.add(ringMesh);
@@ -1297,6 +1302,7 @@ const FloorMap = ({
 
                 if (wallMesh) {
                     wallMesh.material.opacity = v;
+                    wallMesh.renderOrder = isTransparent ? 25 : 0;
                     if (wallMesh.material.transparent !== isTransparent) {
                         wallMesh.material.transparent = isTransparent;
                         wallMesh.material.depthWrite = !isTransparent;
@@ -1305,6 +1311,7 @@ const FloorMap = ({
                     wallMesh.children.forEach((child) => {
                         if (child.isLineSegments && child.material) {
                             child.material.opacity = (child.userData?.baseOpacity ?? 0.16) * v;
+                            child.renderOrder = isTransparent ? 26 : 0;
                         }
                     });
                 }
@@ -1766,7 +1773,7 @@ const FloorMap = ({
             units.forEach((unit) => {
                 const isSelected = isActiveFloor && unit.id === selectedId;
                 const shouldDim = isActiveFloor && hasActiveRoute && !isSelected;
-                const { floorPadMesh, wallMesh, baseWallColor, baseFillColor } = unit;
+                const { floorPadMesh, wallMesh, badgeSprite, baseWallColor, baseFillColor } = unit;
 
                 if (isSelected) {
                     selectedUnit = unit;
@@ -1777,7 +1784,10 @@ const FloorMap = ({
                         wallMesh.material.color.setHex(baseWallColor);
                         wallMesh.material.emissive.setHex(baseWallColor);
                         wallMesh.material.emissiveIntensity = 0.42;
-                        wallMesh.scale.y = 1.4;
+                        wallMesh.scale.y = 1.18;
+                    }
+                    if (badgeSprite) {
+                        badgeSprite.renderOrder = 10050; // Keep selected store logo cleanly above route endpoint
                     }
                 } else {
                     floorPadMesh.material.color.setHex(baseFillColor);
@@ -1788,6 +1798,9 @@ const FloorMap = ({
                         wallMesh.material.emissive.setHex(0x000000);
                         wallMesh.material.emissiveIntensity = 0;
                         wallMesh.scale.y = 1.0;
+                    }
+                    if (badgeSprite) {
+                        badgeSprite.renderOrder = 60;
                     }
                 }
 
@@ -1880,38 +1893,6 @@ const FloorMap = ({
         }
     }, [selectedId, showRoute, floor, viewMode, routes, floorPayloads, drawDynamicRoute, clearRoutes]);
 
-    // Compact walking-time & floor cue pill while navigation is active
-    const wayfindingSummary = useMemo(() => {
-        if (!showRoute || !selectedId) return null;
-        const activeRoutes =
-            floorPayloads?.[floor]?.routes || routes || DEFAULT_NAVIGATION_DATA[floor];
-        const rawRoute = activeRoutes?.[selectedId];
-        if (!rawRoute) return null;
-
-        const firstPath = Array.isArray(rawRoute[0]) ? rawRoute[0] : rawRoute;
-        const snapped = snapOrthogonalPath(firstPath);
-        const totalUnits = computePathLength(snapped);
-        const meters = Math.max(10, Math.round(totalUnits / 16));
-        const walkMins = Math.max(1, Math.round(meters / 65));
-
-        const rawId = selectedId.toLowerCase();
-        const brand = BRAND_COLORS[rawId] || BRAND_COLORS[rawId.replace(/-[0-9]$/, '')];
-        const dotColor = brand?.badge || NORTH_WALK_BLUE_HEX;
-
-        const floorHint =
-            floor === 'ground-floor'
-                ? 'Ground Floor'
-                : floor === 'first-floor'
-                    ? 'Take Escalator to First Floor'
-                    : 'Take Escalator to Restaurant Floor';
-
-        return {
-            dotColor,
-            floorHint,
-            detail: `~${walkMins} min walk · ${meters}m`,
-        };
-    }, [showRoute, selectedId, floor, floorPayloads, routes]);
-
     const resetCamera = useCallback(() => {
         const meta = FLOOR_META[floorRef.current] || FLOOR_META['ground-floor'];
         cameraAnimRef.current = {
@@ -1987,18 +1968,6 @@ const FloorMap = ({
                     </button>
                 </div>
             </div>
-
-            {wayfindingSummary && (
-                <div className="wayfinding-pill" role="status" aria-live="polite">
-                    <span
-                        className="wayfinding-pill-dot"
-                        style={{ backgroundColor: wayfindingSummary.dotColor }}
-                    />
-                    <span className="wayfinding-pill-floor">{wayfindingSummary.floorHint}</span>
-                    <span className="wayfinding-pill-sep">·</span>
-                    <span className="wayfinding-pill-meta">{wayfindingSummary.detail}</span>
-                </div>
-            )}
 
             <button
                 type="button"

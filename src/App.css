@@ -668,49 +668,6 @@ html {
     background: #e2e8f0;
 }
 
-.wayfinding-pill {
-    position: absolute;
-    top: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 20px;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border: 1.5px solid rgba(58, 106, 149, 0.25);
-    border-radius: 999px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-    z-index: 120;
-    pointer-events: none;
-    white-space: nowrap;
-}
-
-.wayfinding-pill-dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-.wayfinding-pill-floor {
-    font-size: 14px;
-    font-weight: 700;
-    color: #1e293b;
-}
-
-.wayfinding-pill-sep {
-    color: #94a3b8;
-    font-weight: 700;
-}
-
-.wayfinding-pill-meta {
-    font-size: 13px;
-    font-weight: 600;
-    color: #3A6A95;
-}
-
 .view-mode-toggle-btn {
     position: absolute;
     right: 24px;
