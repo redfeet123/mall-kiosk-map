@@ -115,3 +115,74 @@ export function sampleUniformPath(points, step = 18) {
   return result;
 }
 
+/**
+ * Smoothly round 90-degree corners of a 2D polyline using quadratic Bezier fillets
+ * so 3D wayfinding ribbons curve gracefully around corridor turns.
+ *
+ * @param {Array<{x: number, y: number}>} points
+ * @param {number} [radius=18] Desired corner fillet radius in map units
+ * @param {number} [arcSteps=6] Number of curve subdivisions per corner
+ * @returns {Array<{x: number, y: number}>}
+ */
+export function roundPathCorners(points, radius = 18, arcSteps = 6) {
+  if (!Array.isArray(points) || points.length < 3) {
+    return Array.isArray(points) ? points.slice() : [];
+  }
+
+  const out = [{ x: points[0].x, y: points[0].y }];
+
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+
+    const dx1 = curr.x - prev.x;
+    const dy1 = curr.y - prev.y;
+    const len1 = Math.hypot(dx1, dy1);
+
+    const dx2 = next.x - curr.x;
+    const dy2 = next.y - curr.y;
+    const len2 = Math.hypot(dx2, dy2);
+
+    const r = Math.min(radius, len1 * 0.42, len2 * 0.42);
+    if (r < 2) {
+      out.push({ x: curr.x, y: curr.y });
+      continue;
+    }
+
+    const sx = curr.x - (dx1 / len1) * r;
+    const sy = curr.y - (dy1 / len1) * r;
+    const ex = curr.x + (dx2 / len2) * r;
+    const ey = curr.y + (dy2 / len2) * r;
+
+    for (let step = 0; step <= arcSteps; step++) {
+      const t = step / arcSteps;
+      const inv = 1 - t;
+      out.push({
+        x: inv * inv * sx + 2 * inv * t * curr.x + t * t * ex,
+        y: inv * inv * sy + 2 * inv * t * curr.y + t * t * ey,
+      });
+    }
+  }
+
+  const last = points[points.length - 1];
+  out.push({ x: last.x, y: last.y });
+  return out;
+}
+
+/**
+ * Compute total Euclidean length of a 2D polyline in map units.
+ *
+ * @param {Array<{x: number, y: number}>} points
+ * @returns {number}
+ */
+export function computePathLength(points) {
+  if (!Array.isArray(points) || points.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  }
+  return total;
+}
+
+

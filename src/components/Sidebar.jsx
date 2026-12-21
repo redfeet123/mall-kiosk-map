@@ -131,11 +131,17 @@ const Sidebar = ({ stores, time, selectedStoreId, onStoreSelect, resetSignal }) 
                                 </div>
                                 <div className="store-info">
                                     <span className="store-name">{name}</span>
-                                    <span className={`store-category-pill ${type}`}>
-                                        {type === 'food' ? 'Dining' :
-                                         type === 'fun' ? 'Entertainment' :
-                                         type === 'banking' ? 'Banking' : 'Fashion'}
-                                    </span>
+                                    <div className="store-meta-row">
+                                        <span className={`store-category-pill ${type}`}>
+                                            {type === 'food' ? 'Dining' :
+                                             type === 'fun' ? 'Entertainment' :
+                                             type === 'banking' ? 'Banking' : 'Fashion'}
+                                        </span>
+                                        <span className="store-floor-badge">
+                                            {store.properties.floor === 'ground-floor' ? 'GF' :
+                                             store.properties.floor === 'first-floor' ? '1F' : 'RF'}
+                                        </span>
+                                    </div>
                                 </div>
                                 <div className="arrow-icon">→</div>
                             </div>
