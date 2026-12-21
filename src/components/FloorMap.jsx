@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils';
 import { getRenderPixelRatio } from '../utils/kioskScale';
 import { DEFAULT_NAVIGATION_DATA } from '../data/defaultNavigation';
-import { BRAND_COLORS } from '../data/brandColors';
+import { BRAND_COLORS, deriveBrandScheme } from '../data/brandColors';
 import { snapOrthogonalPath, sampleUniformPath, roundPathCorners } from '../utils/routeGeometry';
 
 const OFFSET_X = 960;
@@ -62,7 +62,8 @@ function getUnitStyle(props, floorKey) {
             ? PALETTE.categories.empty
             : (PALETTE.categories[props.type] || PALETTE.categories.empty);
 
-    const brand = BRAND_COLORS[rawId] || BRAND_COLORS[normalizedId];
+    const customBrand = deriveBrandScheme(props.brand_color);
+    const brand = customBrand || BRAND_COLORS[rawId] || BRAND_COLORS[normalizedId];
     const height =
         props.type === 'service' && FLAT_SERVICE_ICONS.has(props.icon)
             ? 5

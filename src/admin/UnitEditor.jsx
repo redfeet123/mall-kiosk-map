@@ -1,7 +1,72 @@
 import React, { useState, useEffect } from 'react';
 import { uploadStoreLogo, saveAdminUnit, deleteAdminUnit } from '../services/mapService';
+import { getBrandAccent } from '../data/brandColors';
 
-const STORE_TYPES = ['retail', 'food', 'fun', 'banking', 'empty', 'service'];
+const STORE_TYPES = [
+  { value: 'retail', label: 'Fashion' },
+  { value: 'food', label: 'Dining' },
+  { value: 'fun', label: 'Entertainment' },
+  { value: 'banking', label: 'Banking' },
+  { value: 'empty', label: 'Empty Space' },
+  { value: 'service', label: 'Facility / Service' },
+];
+
+/**
+ * Sample the dominant non-white brand color from an uploaded logo image File.
+ */
+function sampleDominantColor(file) {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 48;
+        canvas.height = 48;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 48, 48);
+        const { data } = ctx.getImageData(0, 0, 48, 48);
+        const chromatic = new Map();
+        const neutral = new Map();
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const a = data[i + 3];
+          if (a < 128 || (r > 235 && g > 235 && b > 235)) continue;
+          const qr = Math.round(r / 16) * 16;
+          const qg = Math.round(g / 16) * 16;
+          const qb = Math.round(b / 16) * 16;
+          const hex = `#${Math.min(255, qr).toString(16).padStart(2, '0')}${Math.min(255, qg).toString(16).padStart(2, '0')}${Math.min(255, qb).toString(16).padStart(2, '0')}`;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          const bucket = sat > 35 ? chromatic : neutral;
+          bucket.set(hex, (bucket.get(hex) || 0) + 1);
+        }
+
+        const pickTop = (map) => {
+          let best = null;
+          let maxCount = 0;
+          map.forEach((cnt, hex) => {
+            if (cnt > maxCount) { maxCount = cnt; best = hex; }
+          });
+          return best;
+        };
+
+        resolve(pickTop(chromatic) || pickTop(neutral));
+      } catch {
+        resolve(null);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    img.src = objectUrl;
+  });
+}
 
 const FACILITY_ICONS = [
   { key: 'lift', file: 'elevator', label: 'Elevator' },
@@ -71,9 +136,24 @@ const UnitEditor = ({
     setUploading(true);
     setStatus({ type: '', message: '' });
     try {
-      const url = await uploadStoreLogo(form.slug || 'store', file);
-      updateField('logo_url', url);
-      setStatus({ type: 'success', message: 'Logo uploaded. Click Save to apply.' });
+      const [url, detectedColor] = await Promise.all([
+        uploadStoreLogo(form.slug || 'store', file),
+        sampleDominantColor(file),
+      ]);
+      const next = {
+        ...form,
+        logo_url: url,
+        ...(detectedColor && !form.brand_color ? { brand_color: detectedColor } : {}),
+      };
+      setImgFailed(false);
+      setForm(next);
+      onUnitChange(next);
+      setStatus({
+        type: 'success',
+        message: detectedColor && !form.brand_color
+          ? `Logo uploaded & brand color (${detectedColor}) detected. Click Save to apply.`
+          : 'Logo uploaded. Click Save to apply.',
+      });
     } catch (err) {
       setStatus({ type: 'error', message: err?.message || 'Logo upload failed.' });
     } finally {
@@ -171,10 +251,38 @@ const UnitEditor = ({
         <label>Category</label>
         <select value={form.type || 'retail'} onChange={(e) => updateField('type', e.target.value)}>
           {STORE_TYPES.map((t) => (
-            <option key={t} value={t}>{t}</option>
+            <option key={t.value} value={t.value}>{t.label}</option>
           ))}
         </select>
       </div>
+
+      {form.type !== 'service' && form.type !== 'empty' && (
+        <div className="admin-field">
+          <label>Brand Boundary Color</label>
+          <div className="admin-color-row">
+            <input
+              type="color"
+              className="admin-color-picker"
+              value={getBrandAccent(form.slug, form.type, form.brand_color)}
+              onChange={(e) => updateField('brand_color', e.target.value)}
+              aria-label="Pick brand boundary color"
+            />
+            <span className="admin-color-hex">
+              {getBrandAccent(form.slug, form.type, form.brand_color).toUpperCase()}
+              {!form.brand_color && <span className="admin-color-auto"> (Auto)</span>}
+            </span>
+            {form.brand_color && (
+              <button
+                type="button"
+                className="admin-btn"
+                onClick={() => updateField('brand_color', null)}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="admin-field">
         <label>Description (optional)</label>

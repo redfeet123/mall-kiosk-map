@@ -27,6 +27,7 @@ export function rowsToFloorPayload(floorId, rows) {
         icon: row.icon || undefined,
         description: row.description || undefined,
         logo_url: row.logo_url || undefined,
+        brand_color: row.brand_color || undefined,
       },
       geometry: {
         type: 'Polygon',
@@ -76,7 +77,7 @@ export async function fetchFloorData(floorId) {
     try {
       const { data, error } = await supabase
         .from('units')
-        .select('id, floor_id, slug, name, type, icon, description, logo_url, polygon, route_points')
+        .select('*')
         .eq('floor_id', floorId)
         .order('slug', { ascending: true });
 
@@ -159,30 +160,37 @@ export async function saveAdminUnit(unit, actorEmail, beforeData = null) {
     icon: unit.icon || null,
     description: unit.description?.trim() || null,
     logo_url: unit.logo_url || null,
+    brand_color: unit.brand_color?.trim() || null,
     polygon: unit.polygon,
     route_points: unit.route_points || null,
     updated_by: actorEmail,
   };
 
-  let saved;
-  if (unit.id) {
-    const { data, error } = await supabase
+  const persistRow = async (rowPayload) => {
+    if (unit.id) {
+      return supabase
+        .from('units')
+        .update(rowPayload)
+        .eq('id', unit.id)
+        .select()
+        .single();
+    }
+    return supabase
       .from('units')
-      .update(payload)
-      .eq('id', unit.id)
+      .insert(rowPayload)
       .select()
       .single();
-    if (error) throw error;
-    saved = data;
-  } else {
-    const { data, error } = await supabase
-      .from('units')
-      .insert(payload)
-      .select()
-      .single();
-    if (error) throw error;
-    saved = data;
+  };
+
+  let { data: saved, error } = await persistRow(payload);
+
+  // Gracefully support Supabase DBs where `brand_color` migration hasn't been run yet
+  if (error && /brand_color/i.test(error.message || '')) {
+    const legacyPayload = { ...payload };
+    delete legacyPayload.brand_color;
+    ({ data: saved, error } = await persistRow(legacyPayload));
   }
+  if (error) throw error;
 
   await supabase.from('audit_logs').insert({
     unit_id: saved.id,
